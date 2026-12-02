@@ -271,7 +271,7 @@ std::vector<std::pair<sfs::path, bool>> Installer::getArchiveFileNames(const sfs
 std::tuple<int, std::string, std::string> Installer::detectInstallerSignature(
   const sfs::path& source)
 {
-  // .omod files are detected by extension alone
+  // .omod files are detected by extension (pre-extraction) or by directory structure (post-extraction)
   {
     std::string ext = source.extension().string();
     std::transform(ext.begin(), ext.end(), ext.begin(),
@@ -279,6 +279,8 @@ std::tuple<int, std::string, std::string> Installer::detectInstallerSignature(
     if(ext == ".omod")
       return { 0, {}, OMODINSTALLER };
   }
+  if(sfs::is_directory(source) && sfs::exists(source / "data") && sfs::exists(source / "data.crc"))
+    return { 0, {}, OMODINSTALLER };
 
   const auto path = (sfs::path("fomod") / "ModuleConfig.xml");
   auto str_equals = [](const std::string& a, const std::string& b)

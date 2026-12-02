@@ -82,6 +82,10 @@ void OmodDialog::setupDialog(const sfs::path& omod_root,
     updateInstallStep();
     updateNextButton();
   }
+  else
+  {
+    updateInstallStep();
+  }
 }
 
 std::vector<std::pair<sfs::path, sfs::path>> OmodDialog::getResult() const
