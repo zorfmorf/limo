@@ -1,5 +1,6 @@
 #include "installer.h"
 #include "compressionerror.h"
+#include "omod/omodinstaller.h"
 #include "pathutils.h"
 #include <archive.h>
 #include <archive_entry.h>
@@ -67,7 +68,7 @@ unsigned long Installer::install(const sfs::path& source,
 {
   log(Log::LOG_DEBUG, "Beginning mod installation");
 
-  if(type != SIMPLEINSTALLER && type != FOMODINSTALLER)
+  if(type != SIMPLEINSTALLER && type != FOMODINSTALLER && type != OMODINSTALLER)
     throw std::runtime_error("Error: Unknown Installer type \"" + type + "\"!");
   unsigned tmp_id = 0;
   sfs::path tmp_dir;
@@ -156,6 +157,40 @@ unsigned long Installer::install(const sfs::path& source,
     }
     sfs::remove_all(tmp_dir);
   }
+  else if(type == OMODINSTALLER)
+  {
+    if(fomod_files.empty())
+    {
+      sfs::remove_all(tmp_dir);
+      throw std::runtime_error("No files to install.");
+    }
+    // Decompress LZMA data blob into tmp_dir/files/
+    omod::OmodInstaller omod;
+    omod.init(tmp_dir);
+    try
+    {
+      omod.decompressData();
+    }
+    catch(const std::exception& e)
+    {
+      sfs::remove_all(tmp_dir);
+      throw std::runtime_error(std::string("OMOD decompression failed: ") + e.what());
+    }
+    sfs::path files_root = omod.getFilesRoot();
+    sfs::create_directories(destination);
+    for(const auto& [source_file, dest_file] : fomod_files)
+    {
+      sfs::path src = files_root / source_file;
+      if(!sfs::exists(src))
+        continue; // best-effort: skip missing files
+      sfs::path dst = destination / dest_file;
+      sfs::create_directories(dst.parent_path());
+      if(sfs::exists(dst) && !sfs::is_directory(dst))
+        sfs::remove(dst);
+      sfs::copy(src, dst, sfs::copy_options::recursive | sfs::copy_options::overwrite_existing);
+    }
+    sfs::remove_all(tmp_dir);
+  }
   else
   {
     if(options & lower_case)
@@ -236,6 +271,15 @@ std::vector<std::pair<sfs::path, bool>> Installer::getArchiveFileNames(const sfs
 std::tuple<int, std::string, std::string> Installer::detectInstallerSignature(
   const sfs::path& source)
 {
+  // .omod files are detected by extension alone
+  {
+    std::string ext = source.extension().string();
+    std::transform(ext.begin(), ext.end(), ext.begin(),
+                   [](unsigned char c) { return std::tolower(c); });
+    if(ext == ".omod")
+      return { 0, {}, OMODINSTALLER };
+  }
+
   const auto path = (sfs::path("fomod") / "ModuleConfig.xml");
   auto str_equals = [](const std::string& a, const std::string& b)
   {

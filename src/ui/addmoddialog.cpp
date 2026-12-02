@@ -3,6 +3,7 @@
 #include "../core/log.h"
 #include "../core/pathutils.h"
 #include "fomoddialog.h"
+#include "omoddialog.h"
 #include "ui_addmoddialog.h"
 #include <QGroupBox>
 #include <QMessageBox>
@@ -32,6 +33,11 @@ AddModDialog::AddModDialog(ModListModel* mod_list_model,
     fomod_dialog_.get(), &FomodDialog::addModAccepted, this, &AddModDialog::onFomodDialogComplete);
   connect(
     fomod_dialog_.get(), &FomodDialog::addModAborted, this, &AddModDialog::onFomodDialogAborted);
+  omod_dialog_ = std::make_unique<OmodDialog>();
+  connect(
+    omod_dialog_.get(), &OmodDialog::addModAccepted, this, &AddModDialog::onFomodDialogComplete);
+  connect(
+    omod_dialog_.get(), &OmodDialog::addModAborted, this, &AddModDialog::onFomodDialogAborted);
   auto options_frame = new QFrame();
   auto grid = new QGridLayout();
   options_frame->setLayout(grid);
@@ -540,6 +546,19 @@ void AddModDialog::on_buttonBox_accepted()
     else
       fomod_dialog_->show();
   }
+  else if(Installer::INSTALLER_TYPES[ui->installer_box->currentIndex()] ==
+          Installer::OMODINSTALLER)
+  {
+    omod_dialog_->setupDialog(import_mod_info_.current_path, import_mod_info_,
+                              import_mod_info_.app_id);
+    if(!omod_dialog_->hasSteps())
+    {
+      import_mod_info_.files = omod_dialog_->getResult();
+      emit addModAccepted(import_mod_info_.app_id, import_mod_info_);
+    }
+    else
+      omod_dialog_->show();
+  }
   else
     emit addModAccepted(import_mod_info_.app_id, import_mod_info_);
 }
@@ -579,18 +598,14 @@ void AddModDialog::on_root_level_box_valueChanged(int value)
 
 void AddModDialog::on_installer_box_currentIndexChanged(int index)
 {
-  if(ui->installer_box->count() > 0 &&
-     Installer::INSTALLER_TYPES[ui->installer_box->currentIndex()] == Installer::FOMODINSTALLER)
+  if(ui->installer_box->count() > 0)
   {
-    ui->fomod_deployer_box->setVisible(true);
-    ui->fomod_label->setVisible(true);
-    ui->options_container->setEnabled(false);
-  }
-  else
-  {
-    ui->fomod_deployer_box->setVisible(false);
-    ui->fomod_label->setVisible(false);
-    ui->options_container->setEnabled(true);
+    const auto& itype = Installer::INSTALLER_TYPES[ui->installer_box->currentIndex()];
+    bool is_fomod = (itype == Installer::FOMODINSTALLER);
+    bool is_omod = (itype == Installer::OMODINSTALLER);
+    ui->fomod_deployer_box->setVisible(is_fomod);
+    ui->fomod_label->setVisible(is_fomod);
+    ui->options_container->setEnabled(!is_fomod && !is_omod);
   }
 }
 

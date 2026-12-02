@@ -58,9 +58,16 @@ public:
    */
   inline static const std::string FOMODINSTALLER{ "Fomod Installer" };
   /*!
+   * \brief Handles Oblivion Mod Manager .omod archives. Decompresses the
+   * internal LZMA data blob and installs the files selected by OmodDialog.
+   */
+  inline static const std::string OMODINSTALLER{ "OMOD Installer" };
+  /*!
    * \brief Contains all available installer types.
    */
-  inline static const std::vector<std::string> INSTALLER_TYPES{ SIMPLEINSTALLER, FOMODINSTALLER };
+  inline static const std::vector<std::string> INSTALLER_TYPES{ SIMPLEINSTALLER,
+                                                                 FOMODINSTALLER,
+                                                                 OMODINSTALLER };
 
   /*!
    * \brief Extracts the given archive to the given directory.

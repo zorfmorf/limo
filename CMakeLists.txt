@@ -81,6 +81,9 @@ pkg_check_modules(ZSTD REQUIRED libzstd)
 # zlib
 find_package(ZLIB REQUIRED)
 
+# liblzma (for OMOD support)
+find_package(LibLZMA REQUIRED)
+
 # Separated for tests
 set(CORE_SOURCES
         src/core/appinfo.h
@@ -131,6 +134,8 @@ set(CORE_SOURCES
         src/core/importmodinfo.h
         src/core/installer.cpp
         src/core/installer.h
+        src/core/omod/omodinstaller.cpp
+        src/core/omod/omodinstaller.h
         src/core/log.cpp
         src/core/log.h
         src/core/lootdeployer.cpp
@@ -186,7 +191,8 @@ target_include_directories(core
     PUBLIC ${JSONCPP_INCLUDE_DIRS}
     PUBLIC ${LIBUNRAR_INCLUDE_DIR}
     PUBLIC ${LZ4_INCLUDE_DIRS}
-    PUBLIC ${ZSTD_INCLUDE_DIRS})
+    PUBLIC ${ZSTD_INCLUDE_DIRS}
+    PUBLIC ${LIBLZMA_INCLUDE_DIRS})
 
 target_link_libraries(core
     PUBLIC ${JSONCPP_LIBRARIES}
@@ -198,7 +204,8 @@ target_link_libraries(core
     PUBLIC ${LZ4_LIBRARIES}
     PUBLIC ${ZSTD_LIBRARIES}
     PUBLIC pugixml::pugixml
-    PUBLIC ZLIB::ZLIB)
+    PUBLIC ZLIB::ZLIB
+    PUBLIC LibLZMA::LibLZMA)
 
 set(PROJECT_SOURCES
         resources/icons.qrc
@@ -286,6 +293,9 @@ set(PROJECT_SOURCES
         src/ui/fomoddialog.ui
         src/ui/fomodradiobutton.cpp
         src/ui/fomodradiobutton.h
+        src/ui/omoddialog.cpp
+        src/ui/omoddialog.h
+        src/ui/omoddialog.ui
         src/ui/importfromsteamdialog.cpp
         src/ui/importfromsteamdialog.h
         src/ui/importfromsteamdialog.ui

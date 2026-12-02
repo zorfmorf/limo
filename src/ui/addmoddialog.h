@@ -8,6 +8,7 @@
 #include "../core/importmodinfo.h"
 #include "deployerlistmodel.h"
 #include "modlistmodel.h"
+#include "omoddialog.h"
 #include "rootlevelcondition.h"
 #include "ui/fomoddialog.h"
 #include <QButtonGroup>
@@ -92,6 +93,8 @@ private:
   std::unique_ptr<QCompleter> completer_;
   /*! \brief Dialog for fomod installation. */
   std::unique_ptr<FomodDialog> fomod_dialog_;
+  /*! \brief Dialog for OMOD installation. */
+  std::unique_ptr<OmodDialog> omod_dialog_;
   /*! \brief Index in ui->group_combo_box representing the option of adding a mod to a group. */
   static constexpr int ADD_TO_GROUP_INDEX = 0;
   /*! \brief Index in ui->group_combo_box representing the option of replacing an existing mod. */
