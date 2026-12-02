@@ -118,40 +118,27 @@ void OmodInstaller::decompressLzma(const sfs::path& src,
                                     const std::vector<CrcEntry>& entries,
                                     const sfs::path& dest_dir)
 {
-  // Open LZMA source file
   std::ifstream in(src, std::ios::binary);
   if(!in)
     throw std::runtime_error("OMOD: cannot open data file for decompression");
 
-  // OBMM stores: [5 bytes LZMA props][raw LZMA stream with end marker]
-  // This is NOT the "LZMA alone" file format (which would have an extra 8-byte size field).
-  uint8_t props_bytes[5];
-  in.read(reinterpret_cast<char*>(props_bytes), 5);
+  // OBMM format: [5 bytes LZMA properties][raw LZMA stream]
+  // lzma_alone_decoder expects [5 props][8-byte uncompressed size LE][stream].
+  // We read the 5 props and inject the exact total uncompressed size (sum of entry
+  // sizes from data.crc) so the decoder knows when to stop without relying on an EOPM.
+  uint64_t total_size = 0;
+  for(const auto& e : entries)
+    total_size += e.size;
+
+  uint8_t alone_header[13];
+  in.read(reinterpret_cast<char*>(alone_header), 5);
   if(in.gcount() != 5)
     throw std::runtime_error("OMOD: truncated LZMA properties");
-
-  // Decode LZMA props: byte0 encodes pb/lp/lc, bytes 1-4 LE = dict size
-  lzma_options_lzma lzma_opts = {};
-  {
-    uint8_t d = props_bytes[0];
-    if(d >= 9 * 5 * 5)
-      throw std::runtime_error("OMOD: invalid LZMA properties");
-    lzma_opts.pb = d / (9 * 5);
-    d %= 9 * 5;
-    lzma_opts.lp = d / 9;
-    lzma_opts.lc = d % 9;
-    for(int i = 0; i < 4; ++i)
-      lzma_opts.dict_size |= (uint32_t)props_bytes[1 + i] << (i * 8);
-  }
-
-  lzma_filter filters[2];
-  filters[0].id = LZMA_FILTER_LZMA1;
-  filters[0].options = &lzma_opts;
-  filters[1].id = LZMA_VLI_UNKNOWN;
-  filters[1].options = nullptr;
+  for(int i = 0; i < 8; ++i)
+    alone_header[5 + i] = static_cast<uint8_t>((total_size >> (i * 8)) & 0xFF);
 
   lzma_stream stream = LZMA_STREAM_INIT;
-  lzma_ret ret = lzma_raw_decoder(&stream, filters);
+  lzma_ret ret = lzma_alone_decoder(&stream, UINT64_MAX);
   if(ret != LZMA_OK)
     throw std::runtime_error("OMOD: failed to initialize LZMA decoder");
 
@@ -205,6 +192,10 @@ void OmodInstaller::decompressLzma(const sfs::path& src,
     }
   };
 
+  // Prime the decoder with the synthetic 13-byte LZMA-alone header first.
+  stream.next_in = alone_header;
+  stream.avail_in = 13;
+
   lzma_action action = LZMA_RUN;
 
   while(true)
@@ -233,7 +224,8 @@ void OmodInstaller::decompressLzma(const sfs::path& src,
     if(ret != LZMA_OK)
     {
       lzma_end(&stream);
-      throw std::runtime_error("OMOD: LZMA decompression failed");
+      throw std::runtime_error("OMOD: LZMA decompression failed (lzma_ret=" +
+                               std::to_string(static_cast<int>(ret)) + ")");
     }
   }
 
