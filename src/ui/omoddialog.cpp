@@ -85,6 +85,7 @@ void OmodDialog::setupDialog(const sfs::path& omod_root,
   else
   {
     updateInstallStep();
+    updateNextButton();
   }
 }
 

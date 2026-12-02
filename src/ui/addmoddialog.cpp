@@ -551,13 +551,7 @@ void AddModDialog::on_buttonBox_accepted()
   {
     omod_dialog_->setupDialog(import_mod_info_.current_path, import_mod_info_,
                               import_mod_info_.app_id);
-    if(!omod_dialog_->hasSteps())
-    {
-      import_mod_info_.files = omod_dialog_->getResult();
-      emit addModAccepted(import_mod_info_.app_id, import_mod_info_);
-    }
-    else
-      omod_dialog_->show();
+    omod_dialog_->show();
   }
   else
     emit addModAccepted(import_mod_info_.app_id, import_mod_info_);
