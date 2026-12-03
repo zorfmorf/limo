@@ -44,6 +44,7 @@ void OmodDialog::setupDialog(const sfs::path& omod_root,
   dialog_completed_ = false;
   import_mod_info_ = info;
   app_id_ = app_id;
+  back_button_->setVisible(false);
 
   installer_->init(omod_root);
   installer_->decompressData();

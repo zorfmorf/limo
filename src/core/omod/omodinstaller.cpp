@@ -346,11 +346,12 @@ void OmodInstaller::loadScript()
 
   auto raw = readFile(script_path);
 
-  // Find the start of human-readable text (skip binary header bytes if any)
+  // Find the start of human-readable ASCII text (skip binary header bytes if any).
+  // Use raw[i] < 0x80 so non-ASCII bytes like 0xFA are treated as header, not text.
   size_t start = 0;
-  for(size_t i = 0; i + 1 < raw.size(); ++i)
+  for(size_t i = 0; i < raw.size(); ++i)
   {
-    if(raw[i] >= 0x20 || raw[i] == '\r' || raw[i] == '\n' || raw[i] == '\t')
+    if((raw[i] >= 0x20 && raw[i] < 0x80) || raw[i] == '\r' || raw[i] == '\n' || raw[i] == '\t')
     {
       start = i;
       break;
@@ -496,6 +497,14 @@ void OmodInstaller::parseScript()
             ci_eq(cmd, "InstallPlugin"))
     {
       stmt.type = StmtType::CopyPluginsFile;
+    }
+    else if(ci_eq(cmd, "DontInstallDataFile") || ci_eq(cmd, "DontInstallDataFolder"))
+    {
+      stmt.type = StmtType::DontInstallDataFile;
+    }
+    else if(ci_eq(cmd, "DontInstallPlugin"))
+    {
+      stmt.type = StmtType::DontInstallPlugin;
     }
     else if(ci_eq(cmd, "FatalError"))
     {
@@ -674,6 +683,21 @@ void OmodInstaller::executeUntilStep(const std::vector<bool>& selection)
           install_files_.push_back({ sfs::path(src), sfs::path(src) });
         }
       }
+      else if(stmt.type == StmtType::DontInstallDataFile ||
+              stmt.type == StmtType::DontInstallPlugin)
+      {
+        if(!stmt.args.empty())
+        {
+          std::string name = stmt.args[0];
+          std::replace(name.begin(), name.end(), '\\', '/');
+          std::transform(name.begin(), name.end(), name.begin(),
+                         [](unsigned char c){ return std::tolower(c); });
+          if(stmt.type == StmtType::DontInstallDataFile)
+            excluded_files_.push_back(name);
+          else
+            excluded_plugins_.push_back(name);
+        }
+      }
       else if(stmt.type == StmtType::FatalError)
       {
         script_complete_ = true;
@@ -751,6 +775,8 @@ std::optional<std::pair<std::vector<bool>, SelectionStep>> OmodInstaller::back()
   script_complete_ = false;
   current_step_ = std::nullopt;
   install_files_.clear();
+  excluded_files_.clear();
+  excluded_plugins_.clear();
   vars_.clear();
   history_.clear();
 
@@ -794,6 +820,30 @@ std::vector<std::pair<sfs::path, sfs::path>> OmodInstaller::getInstallationFiles
   else if(!script_complete_)
   {
     executeUntilStep({});
+  }
+
+  // If the script never issued an explicit CopyDataFile, OBMM's default is to
+  // install everything from file_list_ / plugin_list_ minus any DontInstallDataFile
+  // exclusions.  This handles scripts that only use DontInstallDataFile.
+  if(install_files_.empty())
+  {
+    auto isExcluded = [&](const sfs::path& p, const std::vector<std::string>& excl) -> bool
+    {
+      std::string norm = p.string();
+      std::replace(norm.begin(), norm.end(), '\\', '/');
+      std::transform(norm.begin(), norm.end(), norm.begin(),
+                     [](unsigned char c){ return std::tolower(c); });
+      return std::find(excl.begin(), excl.end(), norm) != excl.end();
+    };
+
+    std::vector<std::pair<sfs::path, sfs::path>> result;
+    for(const auto& entry : file_list_)
+      if(!isExcluded(entry.filename, excluded_files_))
+        result.push_back({ entry.filename, entry.filename });
+    for(const auto& entry : plugin_list_)
+      if(!isExcluded(entry.filename, excluded_plugins_))
+        result.push_back({ entry.filename, entry.filename });
+    return result;
   }
 
   return install_files_;

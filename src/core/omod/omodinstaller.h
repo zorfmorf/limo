@@ -157,6 +157,8 @@ private:
     EndIf,
     CopyDataFile,
     CopyPluginsFile,
+    DontInstallDataFile,
+    DontInstallPlugin,
     FatalError,
     Return,
     Unknown
@@ -175,6 +177,8 @@ private:
   bool script_complete_ = false;
   std::optional<SelectionStep> current_step_;
   std::vector<std::pair<std::filesystem::path, std::filesystem::path>> install_files_;
+  std::vector<std::string> excluded_files_;   // normalised (lower, forward-slash)
+  std::vector<std::string> excluded_plugins_; // normalised
 
   struct StepRecord
   {
