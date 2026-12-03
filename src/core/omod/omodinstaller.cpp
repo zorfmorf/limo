@@ -822,27 +822,19 @@ std::vector<std::pair<sfs::path, sfs::path>> OmodInstaller::getInstallationFiles
     executeUntilStep({});
   }
 
-  // If the script never issued an explicit CopyDataFile, OBMM's default is to
-  // install everything from file_list_ / plugin_list_ minus any DontInstallDataFile
-  // exclusions.  This handles scripts that only use DontInstallDataFile.
+  // If the script never issued an explicit CopyDataFile, install everything from
+  // file_list_ / plugin_list_.  DontInstallDataFile exclusions are intentionally
+  // ignored here: they typically appear alongside unsupported commands such as
+  // EditShader that would re-install the excluded files in a patched form.
+  // Since we cannot execute those commands, the best-effort is to install the
+  // unpatched originals rather than nothing.
   if(install_files_.empty())
   {
-    auto isExcluded = [&](const sfs::path& p, const std::vector<std::string>& excl) -> bool
-    {
-      std::string norm = p.string();
-      std::replace(norm.begin(), norm.end(), '\\', '/');
-      std::transform(norm.begin(), norm.end(), norm.begin(),
-                     [](unsigned char c){ return std::tolower(c); });
-      return std::find(excl.begin(), excl.end(), norm) != excl.end();
-    };
-
     std::vector<std::pair<sfs::path, sfs::path>> result;
     for(const auto& entry : file_list_)
-      if(!isExcluded(entry.filename, excluded_files_))
-        result.push_back({ entry.filename, entry.filename });
+      result.push_back({ entry.filename, entry.filename });
     for(const auto& entry : plugin_list_)
-      if(!isExcluded(entry.filename, excluded_plugins_))
-        result.push_back({ entry.filename, entry.filename });
+      result.push_back({ entry.filename, entry.filename });
     return result;
   }
 
